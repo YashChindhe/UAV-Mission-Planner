@@ -82,11 +82,12 @@ SafetyDecision verify_safety(
         }
     }
 
+    const double effective_floor_z = cfg.min_altitude_ned_z - world.terrain_elevation_m;
     if (proposal.proposed_mode == MissionMode::TRANSIT ||
         proposal.proposed_mode == MissionMode::AVOID_OR_HOLD) {
-        if (tz > cfg.min_altitude_ned_z) {
-            return {false, proposal.proposed_mode, {tx, ty, cfg.min_altitude_ned_z},
-                    "Target altitude violates floor; clamped"};
+        if (tz > effective_floor_z) {
+            return {false, proposal.proposed_mode, {tx, ty, effective_floor_z},
+                    "Target altitude violates terrain-adjusted floor; clamped"};
         }
         if (tz < cfg.max_altitude_ned_z) {
             return {false, proposal.proposed_mode, {tx, ty, cfg.max_altitude_ned_z},

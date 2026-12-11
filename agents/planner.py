@@ -30,6 +30,9 @@ def plan_next_step(
         )
 
     target = waypoints_ned[waypoint_idx]
+    # Clamp target altitude to legal NED envelope [-50.0, -2.0] so arrival check never deadlocks on clamped waypoints
+    clamped_z = max(-50.0, min(-2.0, target[2]))
+    target = (target[0], target[1], clamped_z)
     if world.current_mode == MissionMode.TAKEOFF and abs(world.position_ned[2] - target[2]) > 1.0:
         return (
             AgentProposal(
@@ -53,12 +56,20 @@ def plan_next_step(
             )
         waypoint_idx = next_idx
         target = waypoints_ned[waypoint_idx]
+    # Clamp target altitude to legal NED envelope [-50.0, -2.0] so arrival check never deadlocks on clamped waypoints
+    clamped_z = max(-50.0, min(-2.0, target[2]))
+    target = (target[0], target[1], clamped_z)
 
     # Check if direct segment crosses an NFZ -> compute A* detour
     start_2d = (world.position_ned[0], world.position_ned[1])
     target_2d = (target[0], target[1])
-    if any(segment_intersects_polygon(start_2d, target_2d, poly) for poly in nfz_polygons):
-        detour = plan_detour_ned(world.position_ned, target, nfz_polygons)
+    if any(segment_intersects_polygon(start_2d, target_2d, poly) for poly in nfz_polygons) or world.obstacles_ned:
+        detour = plan_detour_ned(
+            world.position_ned,
+            target,
+            nfz_polygons,
+            obstacles_ned=world.obstacles_ned,
+        )
         if not detour:
             return (
                 AgentProposal(

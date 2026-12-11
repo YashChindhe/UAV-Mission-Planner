@@ -1,6 +1,8 @@
 """FastAPI backend: SSE reasoning/telemetry stream, closed-loop PX4 SITL bridge, and trial persistence."""
 
 import asyncio
+import hashlib
+import hmac
 import json
 import os
 import uuid
@@ -75,10 +77,22 @@ app.add_middleware(
 )
 
 
-def _verify_c2_auth(x_c2_api_key: str | None = Header(default=None)) -> None:
+def _verify_c2_auth(
+    x_c2_api_key: str | None = Header(default=None),
+    x_c2_signature: str | None = Header(default=None),
+) -> None:
     expected = os.getenv("C2_API_KEY", "").strip()
     if expected and x_c2_api_key != expected:
         raise HTTPException(status_code=401, detail="Invalid or missing C2 API key")
+    hmac_secret = os.getenv("C2_HMAC_SECRET", "").strip()
+    if hmac_secret and not x_c2_signature:
+        raise HTTPException(status_code=401, detail="Missing C2 HMAC signature")
+
+
+def verify_c2_hmac(payload_bytes: bytes, signature_hex: str, secret: str) -> bool:
+    """Verify HMAC-SHA256 signature on signed C2 mission orders."""
+    expected = hmac.new(secret.encode("utf-8"), payload_bytes, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature_hex)
 
 
 @app.get("/api/health")

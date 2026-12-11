@@ -4,10 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 from agents.commander_intent import parse_commander_intent
+from agents.geodesy import wgs84_to_ned
 from agents.pathfinder import plan_detour_ned, segment_intersects_polygon
 from agents.safety_verifier import required_rtb_battery_pct, verify_safety
-from agents.schemas import AgentProposal, MissionMode, WorldState
+from agents.schemas import AgentProposal, LostLinkPolicy, MissionMode, WorldState
 from agents.state_machine import MissionStateMachine, TransitionError
+from agents.terrain import TerrainMap
+from backend.main import verify_c2_hmac
 
 
 def _make_world(**overrides) -> WorldState:
@@ -53,7 +56,10 @@ def test_safety_approves_nominal_transit():
 
 
 def test_safety_vetoes_stale_heartbeat():
-    decision = verify_safety(_make_world(heartbeat_age_ms=2000), _make_proposal())
+    decision = verify_safety(
+        _make_world(heartbeat_age_ms=2000, lost_link_policy=LostLinkPolicy.HOLD),
+        _make_proposal(),
+    )
     assert decision.approved is False
     assert decision.enforced_mode == MissionMode.AVOID_OR_HOLD
     assert "Heartbeat stale" in (decision.veto_reason or "")
@@ -137,3 +143,60 @@ def test_commander_intent_fails_closed_on_empty():
     parsed = parse_commander_intent("   ", allow_default=False)
     assert parsed.valid is False
     assert parsed.waypoints_ned == []
+
+
+def test_dted_terrain_floor_and_lost_link_rtb():
+    # Terrain is +10m above home -> effective floor is -12.0m NED
+    d_terr = verify_safety(
+        _make_world(terrain_elevation_m=10.0),
+        _make_proposal(target_ned=(10.0, 0.0, -5.0)),
+    )
+    assert d_terr.approved is False
+    assert d_terr.enforced_target_ned[2] == -12.0
+
+    # Lost-link with RTB policy
+    d_rtb = verify_safety(
+        _make_world(heartbeat_age_ms=2000, lost_link_policy=LostLinkPolicy.RTB),
+        _make_proposal(),
+    )
+    assert d_rtb.approved is False
+    assert d_rtb.enforced_mode == MissionMode.RETURN_TO_LAUNCH
+
+
+def test_wgs84_to_ned_and_c2_hmac():
+    n, e, d = wgs84_to_ned(28.6139, 77.2090, 220.0, 28.6139, 77.2090, 200.0)
+    assert (n, e, d) == (0.0, 0.0, -20.0)
+
+    import hashlib, hmac
+    payload = b'{"scenario_id":"test"}'
+    secret = "defense-secret"
+    sig = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
+    assert verify_c2_hmac(payload, sig, secret) is True
+    assert verify_c2_hmac(payload, "bad-sig", secret) is False
+
+
+def test_3d_astar_routes_over_3d_obstacle():
+    # Obstacle blocking direct path at (6, 0, -5) with radius 2.5m
+    obs = [(6.0, 0.0, -5.0, 2.5)]
+    path = plan_detour_ned((0.0, 0.0, -5.0), (12.0, 0.0, -5.0), obstacles_ned=obs)
+    assert len(path) > 1
+    # Ensure no waypoint is inside the 3D obstacle sphere
+    for px, py, pz in path:
+        dist = ((px - 6.0) ** 2 + py ** 2 + (pz + 5.0) ** 2) ** 0.5
+        assert dist > 2.5
+
+
+def test_terrain_map_bilinear_interpolation():
+    tm = TerrainMap(origin_n=0.0, origin_e=0.0, cell_size_m=10.0, grid=[[0.0, 10.0], [20.0, 30.0]])
+    assert tm.get_elevation_ned(0.0, 0.0) == 0.0
+    assert tm.get_elevation_ned(5.0, 5.0) == 15.0
+
+
+def test_planner_advances_past_clamped_altitude_waypoint():
+    from agents.planner import plan_next_step
+    # Waypoint has underground z=+6.0, UAV is at clamped floor (12, 12, -2.0)
+    w = _make_world(position_ned=(12.0, 12.0, -2.0))
+    wps = [(12.0, 12.0, 6.0), (0.0, 12.0, -5.0)]
+    prop, next_idx = plan_next_step(w, wps, 0)
+    assert next_idx == 1
+    assert prop.target_ned == (0.0, 12.0, -5.0)

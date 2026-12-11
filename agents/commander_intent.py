@@ -14,6 +14,7 @@ from agents.llm import get_llm
 class ParsedMissionIntent(BaseModel):
     waypoints_ned: list[tuple[float, float, float]]
     nfz_polygons: list[list[tuple[float, float]]]
+    obstacles_ned: list[tuple[float, float, float, float]] = []
     summary: str
     used_llm: bool = False
     valid: bool = True
@@ -65,6 +66,7 @@ def parse_commander_intent(order_text: str, allow_default: bool = False) -> Pars
         "Convert this tactical UAV order into JSON with keys: "
         '"waypoints_ned" (list of [N, E, D] floats, D negative for altitude), '
         '"nfz_polygons" (list of polygons, each a list of [N, E] points), '
+        '"obstacles_ned" (optional list of 3D obstacle spheres [N, E, D, radius_m]), '
         'and "summary" (short string). Return ONLY valid JSON.\n\n'
         f"Order: {order_text}"
     )
@@ -96,6 +98,9 @@ def parse_commander_intent(order_text: str, allow_default: bool = False) -> Pars
                 nfz_polygons=[
                     [tuple(map(float, p)) for p in poly]
                     for poly in data.get("nfz_polygons", [])
+                ],
+                obstacles_ned=[
+                    tuple(map(float, o)) for o in data.get("obstacles_ned", [])
                 ],
                 summary=str(data.get("summary", order_text)),
                 used_llm=True,

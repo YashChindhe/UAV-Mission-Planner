@@ -10,7 +10,7 @@ Enforces hard aerospace safety constraints:
 
 import math
 from typing import Sequence
-from agents.schemas import AgentProposal, MissionMode, SafetyDecision, WorldState
+from agents.schemas import AgentProposal, LostLinkPolicy, MissionMode, SafetyDecision, WorldState
 
 Point2D = tuple[float, float]
 Polygon2D = Sequence[Point2D]
@@ -69,12 +69,23 @@ def verify_safety(
 ) -> SafetyDecision:
     """Deterministically verify an AgentProposal against WorldState, EKF, Bingo-Fuel, Geofence, and NFZs."""
     if world.heartbeat_age_ms > MAX_HEARTBEAT_AGE_MS:
-        return SafetyDecision(
-            approved=False,
-            enforced_mode=MissionMode.AVOID_OR_HOLD,
-            enforced_target_ned=world.position_ned,
-            veto_reason=f"Heartbeat stale ({world.heartbeat_age_ms} ms > {MAX_HEARTBEAT_AGE_MS} ms)",
-        )
+        if world.lost_link_policy == LostLinkPolicy.RTB and proposal.proposed_mode != MissionMode.LAND:
+            from agents.pathfinder import plan_detour_ned
+            safe_z = min(world.position_ned[2], MIN_ALTITUDE_NED_Z - world.terrain_elevation_m)
+            rtb_path = plan_detour_ned(world.position_ned, (0.0, 0.0, safe_z), nfz_polygons)
+            return SafetyDecision(
+                approved=False,
+                enforced_mode=MissionMode.RETURN_TO_LAUNCH,
+                enforced_target_ned=rtb_path[0] if rtb_path else world.position_ned,
+                veto_reason=f"Lost-link RTB ({world.heartbeat_age_ms} ms > {MAX_HEARTBEAT_AGE_MS} ms)",
+            )
+        if world.lost_link_policy == LostLinkPolicy.HOLD or not world.ekf_healthy or world.gnss_spoof_detected:
+            return SafetyDecision(
+                approved=False,
+                enforced_mode=MissionMode.AVOID_OR_HOLD,
+                enforced_target_ned=world.position_ned,
+                veto_reason=f"Heartbeat stale ({world.heartbeat_age_ms} ms > {MAX_HEARTBEAT_AGE_MS} ms)",
+            )
 
     if (not world.ekf_healthy or world.gnss_spoof_detected) and proposal.proposed_mode == MissionMode.TRANSIT:
         reason = "GNSS spoofing detected" if world.gnss_spoof_detected else "EKF unhealthy"
@@ -130,13 +141,14 @@ def verify_safety(
                 veto_reason=f"Path/Target ({tx:.1f}, {ty:.1f}) intersects No-Fly Zone #{idx}",
             )
 
+    effective_floor_z = MIN_ALTITUDE_NED_Z - world.terrain_elevation_m
     if proposal.proposed_mode in (MissionMode.TRANSIT, MissionMode.AVOID_OR_HOLD):
-        if tz > MIN_ALTITUDE_NED_Z:
+        if tz > effective_floor_z:
             return SafetyDecision(
                 approved=False,
                 enforced_mode=proposal.proposed_mode,
-                enforced_target_ned=(tx, ty, MIN_ALTITUDE_NED_Z),
-                veto_reason=f"Target altitude z={tz:.2f} violates floor ({MIN_ALTITUDE_NED_Z} NED); clamped",
+                enforced_target_ned=(tx, ty, effective_floor_z),
+                veto_reason=f"Target altitude z={tz:.2f} violates terrain-adjusted floor ({effective_floor_z:.2f} NED); clamped",
             )
         if tz < MAX_ALTITUDE_NED_Z:
             return SafetyDecision(

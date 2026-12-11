@@ -44,6 +44,10 @@ struct WorldState {
     uint64_t heartbeat_age_ms{0};
     bool ekf_healthy{true};
     bool gnss_spoof_detected{false};
+    double terrain_elevation_m{0.0};
+    std::optional<Vec3> gps_position_wgs84{std::nullopt};
+    int gps_fix_type{0};
+    int gps_satellites{0};
     bool obstacle_detected{false};
     std::optional<double> obstacle_distance_m{std::nullopt};
     double perception_confidence{1.0};

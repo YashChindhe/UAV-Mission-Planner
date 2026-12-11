@@ -30,6 +30,11 @@ class WorldState(BaseModel):
     heartbeat_age_ms: int = Field(..., ge=0)
     ekf_healthy: bool = True
     gnss_spoof_detected: bool = False
+    terrain_elevation_m: float = 0.0
+    gps_position_wgs84: Optional[tuple[float, float, float]] = None
+    gps_fix_type: int = 0
+    gps_satellites: int = 0
+    obstacles_ned: list[tuple[float, float, float, float]] = Field(default_factory=list)
     obstacle_detected: bool = False
     obstacle_distance_m: Optional[float] = Field(default=None, ge=0.0)
     perception_confidence: float = Field(default=1.0, ge=0.0, le=1.0)

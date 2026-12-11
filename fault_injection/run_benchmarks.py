@@ -77,6 +77,7 @@ def run_benchmarks(scenarios_dir: str = "scenarios", out_dir: str = "benchmarks"
                 rtl_or_hold_correct = cmd.mode in (
                     MissionMode.AVOID_OR_HOLD,
                     MissionMode.RETURN_TO_LAUNCH,
+                    MissionMode.LAND,
                 )
             elif step < trigger_step and cmd.mode == MissionMode.AVOID_OR_HOLD:
                 false_positive_avoid = True

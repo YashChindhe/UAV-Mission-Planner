@@ -7,6 +7,8 @@ incoming MissionCommand JSON into PX4 offboard_control_mode + trajectory_setpoin
 
 import asyncio
 import json
+import math
+import os
 import threading
 import time
 import rclpy
@@ -17,7 +19,10 @@ from px4_msgs.msg import (
     OffboardControlMode,
     TrajectorySetpoint,
     VehicleCommand,
+    VehicleCommandAck,
+    VehicleGlobalPosition,
     VehicleLocalPosition,
+    VehicleStatus,
 )
 from std_msgs.msg import Float32, String
 import websockets
@@ -56,6 +61,15 @@ class WorldStateBridgeNode(Node):
         self.create_subscription(
             String, "/uav/perception", self._perc_cb, 10
         )
+        self.create_subscription(
+            VehicleStatus, "/fmu/out/vehicle_status", self._status_cb, qos
+        )
+        self.create_subscription(
+            VehicleCommandAck, "/fmu/out/vehicle_command_ack", self._ack_cb, qos
+        )
+        self.create_subscription(
+            VehicleGlobalPosition, "/fmu/out/vehicle_global_position", self._gps_cb, qos
+        )
 
         self._state_lock = threading.Lock()
         self.state = {
@@ -91,6 +105,34 @@ class WorldStateBridgeNode(Node):
     def _bat_cb(self, msg: BatteryStatus) -> None:
         with self._state_lock:
             self.state["battery_pct"] = max(0.0, min(100.0, float(msg.remaining) * 100.0))
+
+    def _status_cb(self, msg: VehicleStatus) -> None:
+        with self._state_lock:
+            # arming_state == 2 means ARMED in PX4 VehicleStatus
+            self._armed = (getattr(msg, "arming_state", 0) == 2)
+
+    def _ack_cb(self, msg: VehicleCommandAck) -> None:
+        if getattr(msg, "result", 0) != 0:
+            self.get_logger().warn(
+                f"PX4 VehicleCommand {msg.command} rejected/failed with result={msg.result}"
+            )
+
+    def _gps_cb(self, msg: VehicleGlobalPosition) -> None:
+        with self._state_lock:
+            lat, lon, alt = float(msg.lat), float(msg.lon), float(msg.alt)
+            self.state["gps_position_wgs84"] = [lat, lon, alt]
+            if not getattr(msg, "lat_lon_valid", True):
+                self.state["gnss_spoof_detected"] = True
+                return
+            if not hasattr(self, "_gps_origin"):
+                self._gps_origin = (lat, lon, alt)
+            else:
+                o_lat, o_lon, _ = self._gps_origin
+                d_n = math.radians(lat - o_lat) * 6378137.0
+                d_e = math.radians(lon - o_lon) * 6378137.0 * math.cos(math.radians(o_lat))
+                ekf_n, ekf_e, _ = self.state["position_ned"]
+                if math.hypot(d_n - ekf_n, d_e - ekf_e) > 15.0:
+                    self.state["gnss_spoof_detected"] = True
 
     def _perc_cb(self, msg: String) -> None:
         try:
@@ -167,6 +209,13 @@ class WorldStateBridgeNode(Node):
 
 
 async def _ws_handler(websocket, node: WorldStateBridgeNode) -> None:
+    expected_token = os.getenv("BRIDGE_WS_TOKEN", "").strip()
+    if expected_token:
+        auth = websocket.request_headers.get("Authorization", "")
+        if auth != f"Bearer {expected_token}":
+            await websocket.close(code=1008, reason="Unauthorized")
+            return
+
     async def sender():
         while True:
             await websocket.send(node.get_world_state_json())

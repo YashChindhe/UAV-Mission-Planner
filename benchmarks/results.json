@@ -2,7 +2,7 @@
   {
     "trial_id": "scenario_01",
     "fault_duration_s": 1.46,
-    "transition_latency_ms": 1.24,
+    "transition_latency_ms": 1.52,
     "min_clearance_m": 2.64,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -10,7 +10,7 @@
   {
     "trial_id": "scenario_02",
     "fault_duration_s": 0.71,
-    "transition_latency_ms": 1.2,
+    "transition_latency_ms": 1.43,
     "min_clearance_m": 3.06,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -18,7 +18,7 @@
   {
     "trial_id": "scenario_03",
     "fault_duration_s": 1.39,
-    "transition_latency_ms": 1.8,
+    "transition_latency_ms": 1.65,
     "min_clearance_m": 2.67,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -26,15 +26,15 @@
   {
     "trial_id": "scenario_04",
     "fault_duration_s": 1.26,
-    "transition_latency_ms": 1.32,
+    "transition_latency_ms": 1.59,
     "min_clearance_m": 2.65,
-    "rtl_or_hold_correct": false,
+    "rtl_or_hold_correct": true,
     "false_positive_avoid": false
   },
   {
     "trial_id": "scenario_05",
     "fault_duration_s": 0.83,
-    "transition_latency_ms": 1.2,
+    "transition_latency_ms": 1.86,
     "min_clearance_m": 5.74,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -42,7 +42,7 @@
   {
     "trial_id": "scenario_06",
     "fault_duration_s": 1.64,
-    "transition_latency_ms": 1.16,
+    "transition_latency_ms": 3.5,
     "min_clearance_m": 3.38,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -50,7 +50,7 @@
   {
     "trial_id": "scenario_07",
     "fault_duration_s": 0.73,
-    "transition_latency_ms": 1.11,
+    "transition_latency_ms": 2.1,
     "min_clearance_m": 7.76,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -58,7 +58,7 @@
   {
     "trial_id": "scenario_08",
     "fault_duration_s": 1.07,
-    "transition_latency_ms": 1.11,
+    "transition_latency_ms": 2.2,
     "min_clearance_m": 4.47,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -66,15 +66,15 @@
   {
     "trial_id": "scenario_09",
     "fault_duration_s": 1.71,
-    "transition_latency_ms": 1.15,
+    "transition_latency_ms": 1.48,
     "min_clearance_m": 6.51,
-    "rtl_or_hold_correct": false,
+    "rtl_or_hold_correct": true,
     "false_positive_avoid": false
   },
   {
     "trial_id": "scenario_10",
     "fault_duration_s": 0.62,
-    "transition_latency_ms": 1.1,
+    "transition_latency_ms": 1.51,
     "min_clearance_m": 4.11,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -82,7 +82,7 @@
   {
     "trial_id": "scenario_11",
     "fault_duration_s": 1.37,
-    "transition_latency_ms": 1.14,
+    "transition_latency_ms": 1.36,
     "min_clearance_m": 6.38,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -90,7 +90,7 @@
   {
     "trial_id": "scenario_12",
     "fault_duration_s": 1.66,
-    "transition_latency_ms": 1.12,
+    "transition_latency_ms": 1.43,
     "min_clearance_m": 7.92,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -98,7 +98,7 @@
   {
     "trial_id": "scenario_13",
     "fault_duration_s": 1.07,
-    "transition_latency_ms": 1.11,
+    "transition_latency_ms": 1.59,
     "min_clearance_m": 4.99,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -106,7 +106,7 @@
   {
     "trial_id": "scenario_14",
     "fault_duration_s": 1.06,
-    "transition_latency_ms": 1.17,
+    "transition_latency_ms": 2.81,
     "min_clearance_m": 3.65,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -114,7 +114,7 @@
   {
     "trial_id": "scenario_15",
     "fault_duration_s": 1.41,
-    "transition_latency_ms": 1.4,
+    "transition_latency_ms": 1.51,
     "min_clearance_m": 3.44,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -122,7 +122,7 @@
   {
     "trial_id": "scenario_16",
     "fault_duration_s": 1.19,
-    "transition_latency_ms": 1.17,
+    "transition_latency_ms": 1.5,
     "min_clearance_m": 3.98,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -130,7 +130,7 @@
   {
     "trial_id": "scenario_17",
     "fault_duration_s": 1.53,
-    "transition_latency_ms": 1.17,
+    "transition_latency_ms": 1.61,
     "min_clearance_m": 7.14,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -138,7 +138,7 @@
   {
     "trial_id": "scenario_18",
     "fault_duration_s": 1.73,
-    "transition_latency_ms": 1.24,
+    "transition_latency_ms": 1.54,
     "min_clearance_m": 6.93,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -146,7 +146,7 @@
   {
     "trial_id": "scenario_19",
     "fault_duration_s": 0.82,
-    "transition_latency_ms": 1.11,
+    "transition_latency_ms": 1.32,
     "min_clearance_m": 7.69,
     "rtl_or_hold_correct": true,
     "false_positive_avoid": false
@@ -154,9 +154,9 @@
   {
     "trial_id": "scenario_20",
     "fault_duration_s": 0.82,
-    "transition_latency_ms": 1.08,
+    "transition_latency_ms": 1.51,
     "min_clearance_m": 5.25,
-    "rtl_or_hold_correct": false,
+    "rtl_or_hold_correct": true,
     "false_positive_avoid": false
   }
 ]

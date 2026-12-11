@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import TerrainViewport3D from "./TerrainViewport3D";
 
 const API_BASE = "http://localhost:8000";
 
@@ -31,6 +32,8 @@ export default function App() {
   const [zoom, setZoom] = useState(1.0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState(null);
+  const [viewMode, setViewMode] = useState("3D");
+  const [yawDeg, setYawDeg] = useState(35);
 
   // Engineering Hyperparameters
   const [params, setParams] = useState({
@@ -51,8 +54,8 @@ export default function App() {
           setCommand(data.command);
           setSimMode(data.sim_mode ?? "UNKNOWN");
           if (data.bingo_fuel_pct !== undefined) setBingoFuel(data.bingo_fuel_pct);
-          const [nx, ny] = data.world.position_ned;
-          setTrail((prev) => [...prev.slice(-80), [nx, ny]]);
+          const [nx, ny, nz] = data.world.position_ned;
+          setTrail((prev) => [...prev.slice(-80), [nx, ny, nz ?? 0]]);
           setLogs((prev) => [...prev.slice(-40), ...(data.reasoning_log ?? [])]);
           if (data.command?.mode === "LAND") setRunning(false);
         } else if (data.type === "fault_injected") {
@@ -228,9 +231,23 @@ export default function App() {
         <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-              2D Tactical Map (NED)
+              {viewMode === "3D" ? "3D Tactical Viewport (NED)" : "2D Tactical Map (NED)"}
             </h2>
             <div className="flex items-center gap-1 text-xs">
+              <button
+                onClick={() => setViewMode((m) => (m === "3D" ? "2D" : "3D"))}
+                className="px-2 py-0.5 bg-sky-700 hover:bg-sky-600 rounded font-semibold"
+              >
+                {viewMode === "3D" ? "2D" : "3D"}
+              </button>
+              {viewMode === "3D" && (
+                <button
+                  onClick={() => setYawDeg((y) => (y + 30) % 360)}
+                  className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                >
+                  Rotate
+                </button>
+              )}
               <button
                 onClick={() => setZoom((z) => Math.min(4, +(z * 1.25).toFixed(2)))}
                 className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
@@ -259,6 +276,15 @@ export default function App() {
               </button>
             </div>
           </div>
+          {viewMode === "3D" ? (
+            <TerrainViewport3D
+              waypoints={waypoints}
+              nfzs={nfzs}
+              trail={trail}
+              world={world}
+              terrainSeed={orderText}
+            />
+          ) : (
           <svg
             viewBox="0 0 240 240"
             className="w-full bg-slate-950 rounded border border-slate-800 cursor-grab active:cursor-grabbing"
@@ -273,29 +299,87 @@ export default function App() {
             onMouseUp={() => setDragStart(null)}
             onMouseLeave={() => setDragStart(null)}
           >
-            {(nfzs ?? []).map((poly, idx) => (
-              <polygon
-                key={idx}
-                points={poly.map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
-                fill="rgba(244, 63, 94, 0.25)"
-                stroke="#f43f5e"
-                strokeWidth="1.5"
-              />
-            ))}
+            {(nfzs ?? []).map((poly, idx) => {
+              const proj3d = (n, e, d = 0) => {
+                if (viewMode === "2D") return toSvg(n, e);
+                const rad = (yawDeg * Math.PI) / 180;
+                const rx = e * Math.cos(rad) - n * Math.sin(rad);
+                const ry = e * Math.sin(rad) + n * Math.cos(rad);
+                return [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + d * 4 * zoom + pan.y];
+              };
+              const basePts = poly.map(([n, e]) => proj3d(n, e, 0));
+              if (viewMode === "2D") {
+                return (
+                  <polygon
+                    key={idx}
+                    points={basePts.map((p) => p.join(",")).join(" ")}
+                    fill="rgba(244, 63, 94, 0.25)"
+                    stroke="#f43f5e"
+                    strokeWidth="1.5"
+                  />
+                );
+              }
+              const topPts = poly.map(([n, e]) => proj3d(n, e, -10));
+              return (
+                <g key={idx}>
+                  <polygon
+                    points={basePts.map((p) => p.join(",")).join(" ")}
+                    fill="rgba(244, 63, 94, 0.15)"
+                    stroke="#f43f5e"
+                    strokeWidth="1"
+                  />
+                  {basePts.map((bp, i) => (
+                    <line
+                      key={i}
+                      x1={bp[0]}
+                      y1={bp[1]}
+                      x2={topPts[i][0]}
+                      y2={topPts[i][1]}
+                      stroke="#f43f5e"
+                      strokeWidth="1"
+                      strokeOpacity="0.7"
+                    />
+                  ))}
+                  <polygon
+                    points={topPts.map((p) => p.join(",")).join(" ")}
+                    fill="rgba(244, 63, 94, 0.28)"
+                    stroke="#fb7185"
+                    strokeWidth="1.5"
+                  />
+                </g>
+              );
+            })}
             <polyline
               fill="none"
               stroke="#334155"
               strokeWidth="1.5"
               strokeDasharray="4 3"
-              points={(waypoints ?? []).map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
+              points={(waypoints ?? []).map(([n, e, d = -5]) => {
+                if (viewMode === "2D") return toSvg(n, e).join(",");
+                const rad = (yawDeg * Math.PI) / 180;
+                const rx = e * Math.cos(rad) - n * Math.sin(rad);
+                const ry = e * Math.sin(rad) + n * Math.cos(rad);
+                return [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + d * 4 * zoom + pan.y].join(",");
+              }).join(" ")}
             />
-            {(waypoints ?? []).slice(0, -1).map(([n, e], idx) => {
-              const [cx, cy] = toSvg(n, e);
+            {(waypoints ?? []).slice(0, -1).map(([n, e, d = -5], idx) => {
+              const rad = (yawDeg * Math.PI) / 180;
+              const rx = e * Math.cos(rad) - n * Math.sin(rad);
+              const ry = e * Math.sin(rad) + n * Math.cos(rad);
+              const [cx, cy] = viewMode === "2D"
+                ? toSvg(n, e)
+                : [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + d * 4 * zoom + pan.y];
+              const [gx, gy] = viewMode === "2D"
+                ? [cx, cy]
+                : [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + pan.y];
               return (
                 <g key={idx}>
+                  {viewMode === "3D" && (
+                    <line x1={gx} y1={gy} x2={cx} y2={cy} stroke="#475569" strokeWidth="1" strokeDasharray="2 2" />
+                  )}
                   <circle cx={cx} cy={cy} r="4" fill="#38bdf8" />
                   <text x={cx + 6} y={cy + 3} fontSize="9" fill="#94a3b8">
-                    WP{idx}
+                    WP{idx} ({-d}m)
                   </text>
                 </g>
               );
@@ -304,10 +388,26 @@ export default function App() {
               fill="none"
               stroke="#10b981"
               strokeWidth="2"
-              points={trail.map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
+              points={trail.map(([n, e, d = 0]) => {
+                if (viewMode === "2D") return toSvg(n, e).join(",");
+                const rad = (yawDeg * Math.PI) / 180;
+                const rx = e * Math.cos(rad) - n * Math.sin(rad);
+                const ry = e * Math.sin(rad) + n * Math.cos(rad);
+                return [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + d * 4 * zoom + pan.y].join(",");
+              }).join(" ")}
             />
-            <circle cx={uavPt[0]} cy={uavPt[1]} r="6" fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />
+            {(() => {
+              const [un, ue, ud = 0] = world?.position_ned ?? [0, 0, 0];
+              const rad = (yawDeg * Math.PI) / 180;
+              const rx = ue * Math.cos(rad) - un * Math.sin(rad);
+              const ry = ue * Math.sin(rad) + un * Math.cos(rad);
+              const [ux, uy] = viewMode === "2D"
+                ? toSvg(un, ue)
+                : [120 + (rx * 6 * zoom) + pan.x, 160 + (ry * 3 * zoom) + ud * 4 * zoom + pan.y];
+              return <circle cx={ux} cy={uy} r="6" fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />;
+            })()}
           </svg>
+          )}
           <div className="text-xs text-slate-400 flex justify-between">
             <span>Red: NFZ</span>
             <span>Green: Flight</span>

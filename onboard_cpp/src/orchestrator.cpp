@@ -32,6 +32,7 @@ OrchestratorStepResult AgentOrchestrator::step(
                     "All waypoints reached; proposing LAND."};
     } else {
         Vec3 target = waypoints_ned[waypoint_idx];
+        target[2] = std::max(cfg.max_altitude_ned_z, std::min(cfg.min_altitude_ned_z, target[2]));
         if (world.current_mode == MissionMode::TAKEOFF &&
             std::abs(world.position_ned[2] - target[2]) > 1.0) {
             proposal = {MissionMode::TAKEOFF,
