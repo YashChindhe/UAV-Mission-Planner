@@ -68,3 +68,10 @@ Illegal transitions raise/log a `TransitionError` and hold the current state.
 ## 5. Scenario & Benchmark Formats
 - **Scenarios (`scenarios/*.yaml`):** `id`, `seed`, `start_ned`, `waypoints_ned`, `nfz_polygons`, `obstacles`, `initial_battery_pct`.
 - **Benchmarks (`benchmarks/`):** Per-trial JSON + aggregated CSV (`trial_id`, `scenario_id`, `fault_duration_s`, `transition_latency_ms`, `min_clearance_m`, `rtl_or_hold_correct`, `false_positive_avoid`), matplotlib plots, ROS 2 bags, and `benchmarks/README.md`.
+
+
+## 3D Autonomy, EW Resilience & C2 Security Design
+- **Non-Blocking C++20 Loop:** `AgentOrchestrator::step` must never perform synchronous network or `popen()` I/O; all safety checks execute deterministically in bounded time.
+- **Fail-Closed Guarantees:** `plan_detour_ned` returns `[]` when blocked (triggering `AVOID_OR_HOLD`), and `parse_commander_intent(..., allow_default=False)` rejects malformed orders (`HTTP 422`) rather than flying a hardcoded route.
+- **3D Arrival Clamping:** `plan_next_step` and `AgentOrchestrator::step` clamp target `D` to `[-50.0, -2.0]` before computing arrival distance so clamped waypoints never cause infinite loops.
+- **3D DEM Viewport:** `TerrainViewport3D.jsx` renders a painter-sorted 3D elevation mesh scaled by `window.devicePixelRatio` with 360° yaw/pitch orbit and `Expand 3D` HiDPI modal.

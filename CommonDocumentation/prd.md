@@ -48,3 +48,10 @@ Autonomous UAVs operating in contested or cluttered environments must reason ove
 1. **End-to-End SITL Stability:** Hardcoded offboard waypoint loop flies reliably in Gazebo GUI.
 2. **Safety Veto Accuracy:** 100% of unit-tested NFZ, battery, altitude, and heartbeat violations are vetoed by the deterministic verifier.
 3. **Benchmark Completeness:** 20–50 fault-injection trials completed with mode-transition latency, minimum obstacle clearance, RTL/HOLD trigger accuracy, and false-positive rates published in `benchmarks/README.md`.
+
+
+## Updated Acceptance Criteria (v2.0)
+- **3D Navigation:** 100% of NFZ edges, diagonal steps, and 3D obstacle spheres avoided; zero NFZ corner clipping.
+- **Fail-Closed Safety:** Invalid/empty commander intents return `HTTP 422`; unsolvable A* detours command `AVOID_OR_HOLD`.
+- **EW & Terrain:** `SafetyVerifier` enforces DTED terrain-adjusted floor, EKF/GNSS-spoof gating, wind-adjusted Bingo-Fuel, and `LostLinkPolicy`.
+- **Verification:** `20/20` `pytest` unit/integration tests and `20/20` fault-injection benchmark trials passing.

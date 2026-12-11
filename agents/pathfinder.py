@@ -137,6 +137,11 @@ def plan_detour_ned(
                 continue
             if _is_blocked_3d(nxt, nfz_polygons, obstacles_ned):
                 continue
+            if any(
+                segment_intersects_polygon((current[0], current[1]), (nxt[0], nxt[1]), poly)
+                for poly in nfz_polygons
+            ):
+                continue
             tentative_g = g_score[current] + math.sqrt(dx * dx + dy * dy + dz * dz)
             if tentative_g < g_score.get(nxt, float("inf")):
                 came_from[nxt] = current

@@ -33,3 +33,10 @@ Work incrementally. Do not proceed to the next phase until the current phase's v
 - **Goal:** Quantified robustness evaluation across 20–50 scripted trials.
 - **Deliverables:** `fault_injection/` runner, `scenarios/*.yaml` (15–25 scenarios), `benchmarks/` (CSV, JSON, matplotlib plots, ROS 2 bags, and honest `benchmarks/README.md`).
 - **Verification Gate:** All 20–50 trials executed; exact pass/fail counts and failure modes documented in `benchmarks/README.md`.
+
+
+## Phase 4: Defense-Grade Hardening & 3D Autonomy (Completed)
+- **3D Planning & Terrain:** 3D `(N, E, D)` A* with edge/segment NFZ checks, `_smooth_path_3d`, `TerrainMap` DTED bilinear interpolation, and `wgs84_to_ned` geodesy.
+- **EW & Lost-Link Resilience:** `ekf_healthy`, `gnss_spoof_detected` (EKF-vs-GPS divergence), wind-compensated Bingo-Fuel, and `LostLinkPolicy` (`RTB` / `HOLD` / `CONTINUE`).
+- **C2 Security & FDR:** `C2_API_KEY`, HMAC-SHA256 (`C2_HMAC_SECRET`), `BRIDGE_WS_TOKEN`, SROS2 config, fail-closed intent parsing (`HTTP 422`), and SHA-256 hash-chained `AuditLog`.
+- **3D DEM GCS:** `TerrainViewport3D.jsx` with 360° orbit, intent-seeded 3D terrain, extruded 3D NFZs, and `Expand 3D` HiDPI subwindow.

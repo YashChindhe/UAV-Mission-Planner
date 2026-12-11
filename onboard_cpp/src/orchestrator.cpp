@@ -53,18 +53,13 @@ OrchestratorStepResult AgentOrchestrator::step(
             }
             if (proposal.proposed_mode != MissionMode::LAND) {
                 bool nfz_hit = false;
-                for (double t : {0.2, 0.4, 0.6, 0.8, 1.0}) {
-                    Point2D sample{
-                        world.position_ned[0] + t * (target[0] - world.position_ned[0]),
-                        world.position_ned[1] + t * (target[1] - world.position_ned[1])
-                    };
-                    for (const auto& poly : nfz_polygons) {
-                        if (point_in_polygon(sample, poly)) {
-                            nfz_hit = true;
-                            break;
-                        }
+                const Point2D start_2d{world.position_ned[0], world.position_ned[1]};
+                const Point2D target_2d{target[0], target[1]};
+                for (const auto& poly : nfz_polygons) {
+                    if (segment_intersects_polygon(start_2d, target_2d, poly)) {
+                        nfz_hit = true;
+                        break;
                     }
-                    if (nfz_hit) break;
                 }
                 if (nfz_hit) {
                     auto detour = plan_detour_ned(world.position_ned, target, nfz_polygons);

@@ -20,3 +20,10 @@
 - **Do NOT implement:** GPS/odometry noise injection, multi-UAV/multi-obstacle swarms, or advanced SLAM. Document these strictly as **Future Work** in the root `README.md`.
 - **Keep Perception Simple:** Use a depth-threshold or lightweight detector; perception is not the core contribution.
 - **Scripted Harness:** Fault-injection benchmarks must be reproducible Python scripts under `fault_injection/`, not ad-hoc Jupyter notebooks.
+
+
+## Hardened Operational Rules
+- Never call `popen()`, `curl`, or any LLM/SLM synchronously inside `AgentOrchestrator::step`.
+- Never return `[goal_ned]` as a fallback when A* fails; always fail-closed (`[]` → `AVOID_OR_HOLD`).
+- Never silently substitute `DEFAULT_INTENT` in production (`allow_default=False` → `HTTP 422`).
+- Always rebuild `onboard_cpp` (`.\run_all.ps1`) after modifying C++20 sources.

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import TerrainViewport3D from "./TerrainViewport3D";
 
 const API_BASE = "http://localhost:8000";
@@ -34,14 +34,20 @@ export default function App() {
   const [dragStart, setDragStart] = useState(null);
   const [viewMode, setViewMode] = useState("3D");
   const [yawDeg, setYawDeg] = useState(35);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   // Engineering Hyperparameters
   const [params, setParams] = useState({
     geofence_radius_m: 100,
     min_alt_agl_m: 2.0,
+    max_alt_agl_m: 50.0,
     bingo_reserve_pct: 15.0,
     arrival_radius_m: 1.5,
     astar_grid_m: 2.0,
+    max_heartbeat_ms: 1500,
+    lost_link_policy: "RTB",
+    wind_n_mps: 0.0,
+    wind_e_mps: 0.0,
   });
 
   useEffect(() => {
@@ -227,13 +233,19 @@ export default function App() {
 
       {/* Main 3-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* 2D Top-Down NED Map */}
+        {/* 3D/2D Tactical Viewport */}
         <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
               {viewMode === "3D" ? "3D Tactical Viewport (NED)" : "2D Tactical Map (NED)"}
             </h2>
             <div className="flex items-center gap-1 text-xs">
+              <button
+                onClick={() => setIsExpanded(true)}
+                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+              >
+                Expand 3D
+              </button>
               <button
                 onClick={() => setViewMode((m) => (m === "3D" ? "2D" : "3D"))}
                 className="px-2 py-0.5 bg-sky-700 hover:bg-sky-600 rounded font-semibold"
@@ -423,21 +435,41 @@ export default function App() {
             </h2>
             <div className="grid grid-cols-2 gap-2 text-xs">
               {[
-                ["Geofence (m)", "geofence_radius_m"],
-                ["Min Alt AGL (m)", "min_alt_agl_m"],
-                ["Bingo Reserve (%)", "bingo_reserve_pct"],
-                ["A* Grid Step (m)", "astar_grid_m"],
-              ].map(([label, key]) => (
+                ["Geofence (m)", "geofence_radius_m", 10, 500, 5],
+                ["Min Alt AGL (m)", "min_alt_agl_m", 1, 20, 0.5],
+                ["Max Alt AGL (m)", "max_alt_agl_m", 10, 150, 5],
+                ["Bingo Reserve (%)", "bingo_reserve_pct", 5, 40, 1],
+                ["A* Grid Step (m)", "astar_grid_m", 0.5, 5, 0.5],
+                ["Arrival Radius (m)", "arrival_radius_m", 0.5, 5, 0.5],
+                ["Heartbeat Max (ms)", "max_heartbeat_ms", 250, 5000, 250],
+                ["Wind North (m/s)", "wind_n_mps", -15, 15, 0.5],
+                ["Wind East (m/s)", "wind_e_mps", -15, 15, 0.5],
+              ].map(([label, key, min, max, step]) => (
                 <label key={key} className="bg-slate-950 p-2 rounded border border-slate-800 flex flex-col gap-1">
                   <span className="text-slate-400">{label}</span>
                   <input
                     type="number"
+                    min={min}
+                    max={max}
+                    step={step}
                     value={params[key]}
                     onChange={(e) => setParams({ ...params, [key]: Number(e.target.value) })}
                     className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-mono"
                   />
                 </label>
               ))}
+              <label className="bg-slate-950 p-2 rounded border border-slate-800 flex flex-col gap-1">
+                <span className="text-slate-400">Lost-Link Policy</span>
+                <select
+                  value={params.lost_link_policy}
+                  onChange={(e) => setParams({ ...params, lost_link_policy: e.target.value })}
+                  className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-mono"
+                >
+                  <option value="RTB">RTB</option>
+                  <option value="HOLD">HOLD</option>
+                  <option value="CONTINUE">CONTINUE</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -508,6 +540,60 @@ export default function App() {
           </div>
         </section>
       </div>
+      {/* High-Resolution 3D Subwindow */}
+      {isExpanded && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 w-full max-w-5xl space-y-3 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                High-Resolution 3D Tactical Terrain Viewport (NED)
+              </h3>
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  onClick={startMission}
+                  disabled={running}
+                  className="px-3 py-1 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded font-semibold"
+                >
+                  {running ? "Running..." : "Start Mission"}
+                </button>
+                <button
+                  onClick={injectFault}
+                  className="px-3 py-1 bg-amber-700 hover:bg-amber-600 rounded font-semibold"
+                >
+                  Inject Drop ({faultDuration}s)
+                </button>
+                <button
+                  onClick={() => {
+                    setTrail([[0, 0, 0]]);
+                    setWorld(null);
+                    setCommand(null);
+                    setLogs([]);
+                    setRunning(false);
+                  }}
+                  className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded font-semibold"
+                >
+                  Reset
+                </button>
+                <button
+                  onClick={() => setIsExpanded(false)}
+                  className="px-3 py-1 bg-rose-700 hover:bg-rose-600 rounded font-semibold"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <TerrainViewport3D
+              waypoints={waypoints}
+              nfzs={nfzs}
+              trail={trail}
+              world={world}
+              terrainSeed={orderText}
+              width={1024}
+              height={620}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

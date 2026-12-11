@@ -18,7 +18,15 @@ function terrainHeight(n, e, seedOffset = 0) {
   );
 }
 
-export default function TerrainViewport3D({ waypoints, nfzs, trail, world, terrainSeed = "" }) {
+export default function TerrainViewport3D({
+  waypoints,
+  nfzs,
+  trail,
+  world,
+  terrainSeed = "",
+  width = 420,
+  height = 320,
+}) {
   const canvasRef = useRef(null);
   const [yaw, setYaw] = useState(0.65);
   const [pitch, setPitch] = useState(0.55);
@@ -28,9 +36,13 @@ export default function TerrainViewport3D({ waypoints, nfzs, trail, world, terra
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
     const ctx = canvas.getContext("2d");
-    const W = canvas.width;
-    const H = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = width;
+    const H = height;
     ctx.clearRect(0, 0, W, H);
 
     // Dynamic bounds from waypoints + NFZs
@@ -214,8 +226,7 @@ export default function TerrainViewport3D({ waypoints, nfzs, trail, world, terra
     <div className="relative">
       <canvas
         ref={canvasRef}
-        width={420}
-        height={320}
+        style={{ width: "100%", height: "auto", aspectRatio: `${width} / ${height}` }}
         className="w-full bg-slate-950 rounded border border-slate-800 cursor-grab active:cursor-grabbing"
         onMouseDown={(e) => {
           dragRef.current = { x: e.clientX, y: e.clientY, yaw, pitch };
