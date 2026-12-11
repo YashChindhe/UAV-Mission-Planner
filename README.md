@@ -10,11 +10,13 @@ A defense-grade tactical UAV mission planner where a **C++20 onboard autonomy co
 
 ```mermaid
 flowchart LR
-    GCS["React 3D DEM GCS (:5173)"] -->|"HTTP/SSE + C2_API_KEY / HMAC"| CPP["C++20 uav_onboard (:8000)"]
-    GCS -->|"Intent Order"| LLM["Commander Intent Parser (Fail-Closed)"]
+    GCS["React 3D DEM GCS (:5173)"] -->|"HTTP/SSE"| CPP["C++20 uav_onboard (:8000)"]
+    CPP -->|"parse_intent"| OLLAMA["Local Ollama (:11434)"]
     CPP -->|"3D A* + SafetyVerifier + StateMachine"| CMD["MissionCommand (NED)"]
-    ROS2["ROS 2 Bridge (:8765, SROS2)"] <-->|"WorldState / MissionCommand (WS + Token)"| PX4["PX4 SITL + Gazebo gz_x500"]
+    GCS -.->|"Optional Python Mode"| PY["FastAPI + LangGraph (backend/main.py)"]
+    PY <-->|"WS + Token (:8765)"| ROS2["ROS 2 Bridge (world_state_bridge.py)"]
     PERC["PerceptionNode (/camera/depth/image_raw, /scan)"] --> ROS2
+    ROS2 <-->|"uXRCE-DDS"| PX4["PX4 SITL + Gazebo gz_x500"]
 ```
 
 ### Dual-Stack Execution Model
