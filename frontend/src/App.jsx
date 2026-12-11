@@ -1,0 +1,413 @@
+import React, { useEffect, useState } from "react";
+
+const API_BASE = "http://localhost:8000";
+
+const DEFAULT_WAYPOINTS = [
+  [0, 0, -5],
+  [12, 0, -5],
+  [12, 12, -5],
+  [0, 12, -5],
+  [0, 0, -5],
+];
+
+const DEFAULT_NFZS = [[[4, 4], [8, 4], [8, 8], [4, 8]]];
+
+export default function App() {
+  const [world, setWorld] = useState(null);
+  const [command, setCommand] = useState(null);
+  const [simMode, setSimMode] = useState("IDLE");
+  const [bingoFuel, setBingoFuel] = useState(15.0);
+  const [waypoints, setWaypoints] = useState(DEFAULT_WAYPOINTS);
+  const [nfzs, setNfzs] = useState(DEFAULT_NFZS);
+  const [orderText, setOrderText] = useState(
+    "Recon 12m square, avoid central radar NFZ (4..8, 4..8)"
+  );
+  const [intentStatus, setIntentStatus] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [trail, setTrail] = useState([[0, 0]]);
+  const [logs, setLogs] = useState([]);
+  const [faultDuration, setFaultDuration] = useState(1.0);
+  const [running, setRunning] = useState(false);
+  const [zoom, setZoom] = useState(1.0);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragStart, setDragStart] = useState(null);
+
+  // Engineering Hyperparameters
+  const [params, setParams] = useState({
+    geofence_radius_m: 100,
+    min_alt_agl_m: 2.0,
+    bingo_reserve_pct: 15.0,
+    arrival_radius_m: 1.5,
+    astar_grid_m: 2.0,
+  });
+
+  useEffect(() => {
+    const es = new EventSource(`${API_BASE}/api/stream`);
+    es.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.type === "agent_step") {
+          setWorld(data.world);
+          setCommand(data.command);
+          setSimMode(data.sim_mode ?? "UNKNOWN");
+          if (data.bingo_fuel_pct !== undefined) setBingoFuel(data.bingo_fuel_pct);
+          const [nx, ny] = data.world.position_ned;
+          setTrail((prev) => [...prev.slice(-80), [nx, ny]]);
+          setLogs((prev) => [...prev.slice(-40), ...(data.reasoning_log ?? [])]);
+          if (data.command?.mode === "LAND") setRunning(false);
+        } else if (data.type === "fault_injected") {
+          setLogs((prev) => [
+            ...prev.slice(-40),
+            `[FAULT INJECTED] Camera frames dropped for ${data.duration_s}s`,
+          ]);
+        }
+      } catch {
+        // Ignore malformed SSE frames
+      }
+    };
+    return () => es.close();
+  }, []);
+
+  const parseIntent = async () => {
+    setErrorMsg("");
+    setIntentStatus("Parsing via Ollama...");
+    try {
+      const res = await fetch(`${API_BASE}/api/missions/parse_intent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_text: orderText }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const validWps = Array.isArray(data.waypoints_ned)
+        ? data.waypoints_ned.filter(
+            (w) => Array.isArray(w) && w.length >= 2 && Number.isFinite(Number(w[0])) && Number.isFinite(Number(w[1]))
+          ).map((w) => [Number(w[0]), Number(w[1]), Number(w[2] ?? -5)])
+        : [];
+      const validNfzs = Array.isArray(data.nfz_polygons)
+        ? data.nfz_polygons
+            .filter((poly) => Array.isArray(poly) && poly.length >= 3)
+            .map((poly) =>
+              poly
+                .filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
+                .map((p) => [Number(p[0]), Number(p[1])])
+            )
+            .filter((poly) => poly.length >= 3)
+        : [];
+
+      if (validWps.length > 0) setWaypoints(validWps);
+      setNfzs(validNfzs);
+      setIntentStatus(
+        `${data.used_llm ? "Ollama LLM" : "Deterministic Fallback"}: ${data.summary ?? ""}`
+      );
+    } catch (err) {
+      setIntentStatus("");
+      setErrorMsg(`Parse Intent failed (is FastAPI running on :8000?): ${err.message}`);
+    }
+  };
+
+  const startMission = async () => {
+    setErrorMsg("");
+    setLogs([]);
+    setTrail([[0, 0]]);
+    setRunning(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/missions/start`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scenario_id: "tactical_nfz",
+          waypoints_ned: waypoints,
+          nfz_polygons: nfzs,
+          geofence_radius_m: params.geofence_radius_m,
+          min_alt_agl_m: params.min_alt_agl_m,
+          bingo_reserve_pct: params.bingo_reserve_pct,
+          astar_grid_m: params.astar_grid_m,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      setRunning(false);
+      setErrorMsg(`Start Mission failed: ${err.message}`);
+    }
+  };
+
+  const injectFault = async () => {
+    setErrorMsg("");
+    try {
+      await fetch(`${API_BASE}/api/faults/inject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ duration_s: Number(faultDuration) }),
+      });
+    } catch (err) {
+      setErrorMsg(`Fault injection failed: ${err.message}`);
+    }
+  };
+
+  // Auto-fit bounding box of all waypoints, NFZs, and trail
+  const allPts = [
+    ...(waypoints ?? []).map(([n, e]) => [n, e]),
+    ...(nfzs ?? []).flat(),
+    ...trail,
+  ];
+  const ns = allPts.map((p) => p[0]);
+  const es = allPts.map((p) => p[1]);
+  const minN = Math.min(...ns, 0) - 2;
+  const maxN = Math.max(...ns, 12) + 2;
+  const minE = Math.min(...es, 0) - 2;
+  const maxE = Math.max(...es, 12) + 2;
+  const span = Math.max(maxN - minN, maxE - minE, 10);
+  const scale = (200 / span) * zoom;
+  const midN = (minN + maxN) / 2;
+  const midE = (minE + maxE) / 2;
+
+  const toSvg = (n, e) => [
+    120 + (e - midE) * scale + pan.x,
+    120 - (n - midN) * scale + pan.y,
+  ];
+  const uavPt = world ? toSvg(world.position_ned[0], world.position_ned[1]) : toSvg(0, 0);
+
+  return (
+    <div className="min-h-screen p-6 max-w-7xl mx-auto space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Tactical UAV Mission Planner (GCS / Companion Stack)
+          </h1>
+          <p className="text-xs text-slate-400">
+            Inner-loop flight control runs on PX4 MCU (C++); tactical A* routing, SLM/LLM intent & deterministic safety run on GCS/Companion.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+            SIM: {simMode}
+          </span>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700">
+            MODE: {world?.current_mode ?? "IDLE"}
+          </span>
+          <button
+            onClick={startMission}
+            disabled={running}
+            className="px-4 py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded text-sm font-medium"
+          >
+            {running ? "Running..." : "Start Mission"}
+          </button>
+        </div>
+      </header>
+
+      {errorMsg && (
+        <div className="bg-rose-950/70 border border-rose-700 text-rose-200 px-4 py-2 rounded text-xs">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Commander Intent */}
+      <section className="bg-slate-900 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+          Commander Intent:
+        </span>
+        <input
+          type="text"
+          value={orderText}
+          onChange={(e) => setOrderText(e.target.value)}
+          className="flex-1 min-w-[260px] bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-sm"
+        />
+        <button
+          onClick={parseIntent}
+          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-xs font-medium"
+        >
+          Parse with Ollama
+        </button>
+        {intentStatus && <span className="text-xs text-slate-400">{intentStatus}</span>}
+      </section>
+
+      {/* Main 3-Column Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* 2D Top-Down NED Map */}
+        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+              2D Tactical Map (NED)
+            </h2>
+            <div className="flex items-center gap-1 text-xs">
+              <button
+                onClick={() => setZoom((z) => Math.min(4, +(z * 1.25).toFixed(2)))}
+                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+              >
+                +
+              </button>
+              <button
+                onClick={() => setZoom((z) => Math.max(0.4, +(z / 1.25).toFixed(2)))}
+                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+              >
+                -
+              </button>
+              <button
+                onClick={() => {
+                  setZoom(1.0);
+                  setPan({ x: 0, y: 0 });
+                  setTrail([[0, 0]]);
+                  setWorld(null);
+                  setCommand(null);
+                  setLogs([]);
+                  setRunning(false);
+                }}
+                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 240 240"
+            className="w-full bg-slate-950 rounded border border-slate-800 cursor-grab active:cursor-grabbing"
+            onWheel={(e) => {
+              e.preventDefault();
+              setZoom((z) => Math.max(0.4, Math.min(4, z * (e.deltaY < 0 ? 1.1 : 0.9))));
+            }}
+            onMouseDown={(e) => setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y })}
+            onMouseMove={(e) => {
+              if (dragStart) setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+            }}
+            onMouseUp={() => setDragStart(null)}
+            onMouseLeave={() => setDragStart(null)}
+          >
+            {(nfzs ?? []).map((poly, idx) => (
+              <polygon
+                key={idx}
+                points={poly.map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
+                fill="rgba(244, 63, 94, 0.25)"
+                stroke="#f43f5e"
+                strokeWidth="1.5"
+              />
+            ))}
+            <polyline
+              fill="none"
+              stroke="#334155"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+              points={(waypoints ?? []).map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
+            />
+            {(waypoints ?? []).slice(0, -1).map(([n, e], idx) => {
+              const [cx, cy] = toSvg(n, e);
+              return (
+                <g key={idx}>
+                  <circle cx={cx} cy={cy} r="4" fill="#38bdf8" />
+                  <text x={cx + 6} y={cy + 3} fontSize="9" fill="#94a3b8">
+                    WP{idx}
+                  </text>
+                </g>
+              );
+            })}
+            <polyline
+              fill="none"
+              stroke="#10b981"
+              strokeWidth="2"
+              points={trail.map(([n, e]) => toSvg(n, e).join(",")).join(" ")}
+            />
+            <circle cx={uavPt[0]} cy={uavPt[1]} r="6" fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />
+          </svg>
+          <div className="text-xs text-slate-400 flex justify-between">
+            <span>Red: NFZ</span>
+            <span>Green: Flight</span>
+            <span>Amber: UAV</span>
+          </div>
+        </section>
+
+        {/* Hyperparameters, Telemetry & Fault Injection */}
+        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-4">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              GNC & Safety Hyperparameters
+            </h2>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              {[
+                ["Geofence (m)", "geofence_radius_m"],
+                ["Min Alt AGL (m)", "min_alt_agl_m"],
+                ["Bingo Reserve (%)", "bingo_reserve_pct"],
+                ["A* Grid Step (m)", "astar_grid_m"],
+              ].map(([label, key]) => (
+                <label key={key} className="bg-slate-950 p-2 rounded border border-slate-800 flex flex-col gap-1">
+                  <span className="text-slate-400">{label}</span>
+                  <input
+                    type="number"
+                    value={params[key]}
+                    onChange={(e) => setParams({ ...params, [key]: Number(e.target.value) })}
+                    className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-mono"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              Telemetry & Output
+            </h2>
+            <div className="text-xs space-y-1 font-mono bg-slate-950 p-3 rounded border border-slate-800">
+              <div>Pos (N,E,D): [{world?.position_ned?.map((v) => v.toFixed(1)).join(", ") ?? "0, 0, 0"}]</div>
+              <div>
+                Battery: {world?.battery_pct?.toFixed(1) ?? "100.0"}%{" "}
+                <span className="text-slate-400">(Bingo RTB: {bingoFuel.toFixed(1)}%)</span>
+              </div>
+              <div>
+                Camera:{" "}
+                <span className={world?.frame_drop_active ? "text-rose-400 font-bold" : "text-emerald-400"}>
+                  {world?.frame_drop_active ? "FRAME DROP (FAULT)" : "OK"}
+                </span>
+              </div>
+              <div>
+                Executor: <span className="text-sky-400">{command?.mode ?? "—"}</span> → [
+                {command?.setpoint_ned?.map((v) => v.toFixed(1)).join(", ") ?? "—"}]
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-800 flex items-center gap-2">
+            <input
+              type="number"
+              step="0.5"
+              min="0.5"
+              max="2.0"
+              value={faultDuration}
+              onChange={(e) => setFaultDuration(e.target.value)}
+              className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm"
+            />
+            <button
+              onClick={injectFault}
+              className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 rounded text-xs font-medium"
+            >
+              Inject Camera Drop (s)
+            </button>
+          </div>
+        </section>
+
+        {/* Live Agent Reasoning */}
+        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[460px]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Live Agent Decisions (SSE)
+          </h2>
+          <div className="flex-1 overflow-y-auto font-mono text-xs space-y-1.5 bg-slate-950 p-3 rounded border border-slate-800">
+            {logs.length === 0 ? (
+              <div className="text-slate-500">Click "Start Mission" to watch the 5-stage pipeline...</div>
+            ) : (
+              logs.map((line, i) => (
+                <div
+                  key={i}
+                  className={
+                    line.includes("VETO") || line.includes("FAULT")
+                      ? "text-rose-400 font-semibold"
+                      : "text-slate-200"
+                  }
+                >
+                  {line}
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

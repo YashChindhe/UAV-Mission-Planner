@@ -1,0 +1,18 @@
+services:
+  px4_ros2:
+    build:
+      context: .
+      dockerfile: sim/Dockerfile
+    container_name: uav_px4_ros2
+    environment:
+      - HEADLESS=1
+      - ROS_DOMAIN_ID=0
+    ports:
+      - "8000:8000"   # C++20 onboard HTTP/SSE server
+      - "8765:8765"   # WebSocket WorldState/MissionCommand bridge
+      - "8888:8888/udp" # MicroXRCEAgent
+    volumes:
+      - ./ros2_ws/src/uav_bridge:/ros2_ws/src/uav_bridge
+      - ./onboard_cpp:/onboard_cpp
+      - ./benchmarks:/benchmarks
+    command: ["sleep", "infinity"]
