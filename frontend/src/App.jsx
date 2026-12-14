@@ -517,7 +517,7 @@ export default function App() {
 
         {/* Live Agent Reasoning */}
         <section className="bg-gray-50 border border-gray-300 rounded-lg p-4 flex flex-col h-[460px]">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600 mb-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-black mb-2">
             Live Agent Decisions (SSE)
           </h2>
           <div className="flex-1 overflow-y-auto font-mono text-xs space-y-1.5 bg-white p-3 rounded border border-gray-300">
@@ -529,8 +529,8 @@ export default function App() {
                   key={i}
                   className={
                     line.includes("VETO") || line.includes("FAULT")
-                      ? "text-rose-700 font-semibold"
-                      : "text-slate-200"
+                      ? "text-black font-semibold"
+                      : "text-black-200"
                   }
                 >
                   {line}
@@ -545,7 +545,7 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-white/85 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="bg-gray-50 border border-gray-300 rounded-xl p-4 w-full max-w-5xl space-y-3 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-800">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-black">
                 High-Resolution 3D Tactical Terrain Viewport (NED)
               </h3>
               <div className="flex items-center gap-2 text-xs">
