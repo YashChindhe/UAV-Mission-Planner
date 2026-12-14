@@ -179,26 +179,26 @@ export default function App() {
 
   return (
     <div className="min-h-screen p-6 max-w-7xl mx-auto space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-300 pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             Tactical UAV Mission Planner (GCS / Companion Stack)
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-gray-600">
             Inner-loop flight control runs on PX4 MCU (C++); tactical A* routing, SLM/LLM intent & deterministic safety run on GCS/Companion.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+          <span className="px-2.5 py-1 rounded text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-300">
             SIM: {simMode}
           </span>
-          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700">
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100/70 text-emerald-900 border border-emerald-300">
             MODE: {world?.current_mode ?? "IDLE"}
           </span>
           <button
             onClick={startMission}
             disabled={running}
-            className="px-4 py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded text-sm font-medium"
+            className="px-4 py-2 bg-sky-100/80 hover:bg-sky-200 text-sky-950 border border-sky-300 disabled:opacity-50 rounded text-sm font-medium"
           >
             {running ? "Running..." : "Start Mission"}
           </button>
@@ -212,63 +212,63 @@ export default function App() {
       )}
 
       {/* Commander Intent */}
-      <section className="bg-slate-900 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">
+      <section className="bg-gray-50 border border-gray-300 rounded-lg p-3 flex flex-wrap items-center gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-sky-700">
           Commander Intent:
         </span>
         <input
           type="text"
           value={orderText}
           onChange={(e) => setOrderText(e.target.value)}
-          className="flex-1 min-w-[260px] bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-sm"
+          className="flex-1 min-w-[260px] bg-white border border-gray-300 rounded px-3 py-1.5 text-sm"
         />
         <button
           onClick={parseIntent}
-          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-xs font-medium"
+          className="px-3 py-1.5 bg-indigo-200 hover:bg-indigo-300 rounded text-xs font-medium"
         >
           Parse with AI
         </button>
-        {intentStatus && <span className="text-xs text-slate-400">{intentStatus}</span>}
+        {intentStatus && <span className="text-xs text-gray-600">{intentStatus}</span>}
       </section>
 
       {/* Main 3-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* 3D/2D Tactical Viewport */}
-        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-2">
+        <section className="bg-gray-50 border border-gray-300 rounded-lg p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600">
               {viewMode === "3D" ? "3D Tactical Viewport (NED)" : "2D Tactical Map (NED)"}
             </h2>
             <div className="flex items-center gap-1 text-xs">
               <button
                 onClick={() => setIsExpanded(true)}
-                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                className="px-2 py-0.5 bg-gray-200 hover:bg-gray-300 text-black rounded"
               >
                 Expand 3D
               </button>
               <button
                 onClick={() => setViewMode((m) => (m === "3D" ? "2D" : "3D"))}
-                className="px-2 py-0.5 bg-sky-700 hover:bg-sky-600 rounded font-semibold"
+                className="px-2 py-0.5 bg-sky-100/80 hover:bg-sky-200 text-sky-950 border border-sky-300 rounded font-semibold"
               >
                 {viewMode === "3D" ? "2D" : "3D"}
               </button>
               {viewMode === "3D" && (
                 <button
                   onClick={() => setYawDeg((y) => (y + 30) % 360)}
-                  className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                  className="px-2 py-0.5 bg-gray-200 hover:bg-gray-300 text-black rounded"
                 >
                   Rotate
                 </button>
               )}
               <button
                 onClick={() => setZoom((z) => Math.min(4, +(z * 1.25).toFixed(2)))}
-                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                className="px-2 py-0.5 bg-gray-200 hover:bg-gray-300 text-black rounded"
               >
                 +
               </button>
               <button
                 onClick={() => setZoom((z) => Math.max(0.4, +(z / 1.25).toFixed(2)))}
-                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                className="px-2 py-0.5 bg-gray-200 hover:bg-gray-300 text-black rounded"
               >
                 -
               </button>
@@ -282,7 +282,7 @@ export default function App() {
                   setLogs([]);
                   setRunning(false);
                 }}
-                className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
+                className="px-2 py-0.5 bg-gray-200 hover:bg-gray-300 text-black rounded"
               >
                 Reset
               </button>
@@ -299,7 +299,7 @@ export default function App() {
           ) : (
           <svg
             viewBox="0 0 240 240"
-            className="w-full bg-slate-950 rounded border border-slate-800 cursor-grab active:cursor-grabbing"
+            className="w-full bg-white rounded border border-gray-300 cursor-grab active:cursor-grabbing"
             onWheel={(e) => {
               e.preventDefault();
               setZoom((z) => Math.max(0.4, Math.min(4, z * (e.deltaY < 0 ? 1.1 : 0.9))));
@@ -420,7 +420,7 @@ export default function App() {
             })()}
           </svg>
           )}
-          <div className="text-xs text-slate-400 flex justify-between">
+          <div className="text-xs text-gray-600 flex justify-between">
             <span>Red: NFZ</span>
             <span>Green: Flight</span>
             <span>Amber: UAV</span>
@@ -428,9 +428,9 @@ export default function App() {
         </section>
 
         {/* Hyperparameters, Telemetry & Fault Injection */}
-        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 space-y-4">
+        <section className="bg-gray-50 border border-gray-300 rounded-lg p-4 space-y-4">
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600 mb-2">
               GNC & Safety Hyperparameters
             </h2>
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -445,8 +445,8 @@ export default function App() {
                 ["Wind North (m/s)", "wind_n_mps", -15, 15, 0.5],
                 ["Wind East (m/s)", "wind_e_mps", -15, 15, 0.5],
               ].map(([label, key, min, max, step]) => (
-                <label key={key} className="bg-slate-950 p-2 rounded border border-slate-800 flex flex-col gap-1">
-                  <span className="text-slate-400">{label}</span>
+                <label key={key} className="bg-white p-2 rounded border border-gray-300 flex flex-col gap-1">
+                  <span className="text-gray-600">{label}</span>
                   <input
                     type="number"
                     min={min}
@@ -454,16 +454,16 @@ export default function App() {
                     step={step}
                     value={params[key]}
                     onChange={(e) => setParams({ ...params, [key]: Number(e.target.value) })}
-                    className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-mono"
+                    className="bg-gray-50 border border-gray-300 rounded px-2 py-0.5 text-black font-mono"
                   />
                 </label>
               ))}
-              <label className="bg-slate-950 p-2 rounded border border-slate-800 flex flex-col gap-1">
-                <span className="text-slate-400">Lost-Link Policy</span>
+              <label className="bg-white p-2 rounded border border-gray-300 flex flex-col gap-1">
+                <span className="text-gray-600">Lost-Link Policy</span>
                 <select
                   value={params.lost_link_policy}
                   onChange={(e) => setParams({ ...params, lost_link_policy: e.target.value })}
-                  className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-slate-100 font-mono"
+                  className="bg-gray-50 border border-gray-300 rounded px-2 py-0.5 text-black font-mono"
                 >
                   <option value="RTB">RTB</option>
                   <option value="HOLD">HOLD</option>
@@ -474,29 +474,29 @@ export default function App() {
           </div>
 
           <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600 mb-2">
               Telemetry & Output
             </h2>
-            <div className="text-xs space-y-1 font-mono bg-slate-950 p-3 rounded border border-slate-800">
+            <div className="text-xs space-y-1 font-mono bg-white p-3 rounded border border-gray-300">
               <div>Pos (N,E,D): [{world?.position_ned?.map((v) => v.toFixed(1)).join(", ") ?? "0, 0, 0"}]</div>
               <div>
                 Battery: {world?.battery_pct?.toFixed(1) ?? "100.0"}%{" "}
-                <span className="text-slate-400">(Bingo RTB: {bingoFuel.toFixed(1)}%)</span>
+                <span className="text-gray-600">(Bingo RTB: {bingoFuel.toFixed(1)}%)</span>
               </div>
               <div>
                 Camera:{" "}
-                <span className={world?.frame_drop_active ? "text-rose-400 font-bold" : "text-emerald-400"}>
+                <span className={world?.frame_drop_active ? "text-rose-700 font-bold" : "text-emerald-700"}>
                   {world?.frame_drop_active ? "FRAME DROP (FAULT)" : "OK"}
                 </span>
               </div>
               <div>
-                Executor: <span className="text-sky-400">{command?.mode ?? "—"}</span> → [
+                Executor: <span className="text-sky-700">{command?.mode ?? "—"}</span> → [
                 {command?.setpoint_ned?.map((v) => v.toFixed(1)).join(", ") ?? "—"}]
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-800 flex items-center gap-2">
+          <div className="pt-2 border-t border-gray-300 flex items-center gap-2">
             <input
               type="number"
               step="0.5"
@@ -504,11 +504,11 @@ export default function App() {
               max="2.0"
               value={faultDuration}
               onChange={(e) => setFaultDuration(e.target.value)}
-              className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-sm"
+              className="w-20 bg-white border border-gray-300 rounded px-2 py-1 text-sm"
             />
             <button
               onClick={injectFault}
-              className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 rounded text-xs font-medium"
+              className="px-3 py-1.5 bg-rose-400 hover:bg-rose-500 rounded text-xs font-medium"
             >
               Inject Camera Drop (s)
             </button>
@@ -516,20 +516,20 @@ export default function App() {
         </section>
 
         {/* Live Agent Reasoning */}
-        <section className="bg-slate-900 border border-slate-800 rounded-lg p-4 flex flex-col h-[460px]">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2">
+        <section className="bg-gray-50 border border-gray-300 rounded-lg p-4 flex flex-col h-[460px]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-600 mb-2">
             Live Agent Decisions (SSE)
           </h2>
-          <div className="flex-1 overflow-y-auto font-mono text-xs space-y-1.5 bg-slate-950 p-3 rounded border border-slate-800">
+          <div className="flex-1 overflow-y-auto font-mono text-xs space-y-1.5 bg-white p-3 rounded border border-gray-300">
             {logs.length === 0 ? (
-              <div className="text-slate-500">Click "Start Mission" to watch the 5-stage pipeline...</div>
+              <div className="text-gray-500">Click "Start Mission" to watch the 5-stage pipeline...</div>
             ) : (
               logs.map((line, i) => (
                 <div
                   key={i}
                   className={
                     line.includes("VETO") || line.includes("FAULT")
-                      ? "text-rose-400 font-semibold"
+                      ? "text-rose-700 font-semibold"
                       : "text-slate-200"
                   }
                 >
@@ -542,23 +542,23 @@ export default function App() {
       </div>
       {/* High-Resolution 3D Subwindow */}
       {isExpanded && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-6">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 w-full max-w-5xl space-y-3 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-white/85 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="bg-gray-50 border border-gray-300 rounded-xl p-4 w-full max-w-5xl space-y-3 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-800">
                 High-Resolution 3D Tactical Terrain Viewport (NED)
               </h3>
               <div className="flex items-center gap-2 text-xs">
                 <button
                   onClick={startMission}
                   disabled={running}
-                  className="px-3 py-1 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded font-semibold"
+                  className="px-3 py-1 bg-sky-100/80 hover:bg-sky-200 text-sky-950 border border-sky-300 disabled:opacity-50 rounded font-semibold"
                 >
                   {running ? "Running..." : "Start Mission"}
                 </button>
                 <button
                   onClick={injectFault}
-                  className="px-3 py-1 bg-amber-700 hover:bg-amber-600 rounded font-semibold"
+                  className="px-3 py-1 bg-amber-100/80 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded font-semibold"
                 >
                   Inject Drop ({faultDuration}s)
                 </button>
@@ -570,13 +570,13 @@ export default function App() {
                     setLogs([]);
                     setRunning(false);
                   }}
-                  className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded font-semibold"
+                  className="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-black rounded font-semibold"
                 >
                   Reset
                 </button>
                 <button
                   onClick={() => setIsExpanded(false)}
-                  className="px-3 py-1 bg-rose-700 hover:bg-rose-600 rounded font-semibold"
+                  className="px-3 py-1 bg-rose-200 hover:bg-rose-300 text-black rounded font-semibold"
                 >
                   Close
                 </button>
