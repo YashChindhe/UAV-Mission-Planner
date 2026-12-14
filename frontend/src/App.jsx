@@ -226,7 +226,7 @@ export default function App() {
           onClick={parseIntent}
           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-xs font-medium"
         >
-          Parse with Ollama
+          Parse with AI
         </button>
         {intentStatus && <span className="text-xs text-slate-400">{intentStatus}</span>}
       </section>

@@ -94,3 +94,19 @@ python -m fault_injection.run_benchmarks
 - **Fault-Injection Benchmarks (`scenarios/scenario_01.yaml`–`scenario_20.yaml`):** **`20/20` passed**, **Mean Mode-Transition Latency:** `1.75 ms`
 - Raw metrics & plots: [benchmarks/README.md](benchmarks/README.md)
 - 3D Test Intents: [command_intents.md](command_intents.md)
+
+---
+
+## 6. Screenshots
+
+| Default GCS UI | Expanded 3D Mission View |
+| :---: | :---: |
+| ![Default UI](results/default_ui.png) | ![Expanded 3D Mission](results/expanded_3d_mission.png) |
+
+| In-Mission (Nominal / Uninjected) | In-Mission (Fault Injected) |
+| :---: | :---: |
+| ![Uninjected In-Mission](results/uninjected_in_mission.png) | ![Injected In-Mission](results/injected_in_mission.png) |
+
+| Stack Startup (`run_all.ps1`) | Stack Shutdown |
+| :---: | :---: |
+| ![Run Terminal](results/run_terminal.png) | ![Stop Terminal](results/stop_terminal.png) |

@@ -49,3 +49,5 @@ cmake-build-*/
 *.dll
 *.so
 *.dylib
+
+INTERVIEW_SHEET.md
